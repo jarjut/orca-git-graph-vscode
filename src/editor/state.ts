@@ -34,6 +34,10 @@ export const state = {
   showRemotes: true,
   expanded: null as string | null,
   scroll: 0,
+  /** Folders closed in the details panel, what they belong to, and how far its file list is scrolled. */
+  folders: new Set<string>(),
+  foldersFor: '',
+  filesScroll: 0,
   /** How many commits to read on the next load, so a reopened tab gets its place back. */
   count: 0
 }
@@ -76,8 +80,11 @@ export function splitRemote(name: string): [string, string] {
 export function remember(): void {
   const { repo, branches, showRemotes, expanded, compare, scroll, find } = state
   const count = Math.max(state.commits.length, state.count)
-  const view = { repo, branches, showRemotes, expanded, compare, scroll, count, find: { ...find, query: find.query.slice(0, 200) } }
+  const { foldersFor, filesScroll } = state
+  const view = { repo, branches, showRemotes, expanded, compare, scroll, count, foldersFor, filesScroll, folders: [...state.folders],
+    find: { ...find, query: find.query.slice(0, 200) } }
   // Orca refuses more than 16,384 characters.
+  if (JSON.stringify(view).length > 16_000) view.folders = []
   if (JSON.stringify(view).length > 16_000) view.branches = null
   orca.document?.setViewState?.(view)
 }

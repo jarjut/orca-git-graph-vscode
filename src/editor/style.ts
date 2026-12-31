@@ -155,10 +155,18 @@ mark { background: rgba(234, 179, 8, .35); color: inherit }
 .main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column }
 .dialog .text { max-height: 55vh; overflow: auto; white-space: pre-wrap; user-select: text }
 .menu button:focus-visible { background: var(--orca-accent); color: var(--orca-accent-foreground); outline: none }
-.diff { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: var(--orca-background) }
+.diff { position: fixed; inset: 0; display: flex; flex-direction: column; background: var(--orca-background) }
 .diff .toolbar { justify-content: flex-start; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--line) }
 .diff .toolbar .spacer { flex: 1 }
 .diff .body { flex: 1; overflow: auto; font: 12px var(--orca-font-mono); line-height: 18px; user-select: text }
+.diff .toolbar button.on { background: var(--selected) }
+.diff tr.fold td { padding: 0; background: var(--hover) }
+.diff tr.fold button { width: 100%; border: 0; border-radius: 0; padding: 1px 10px; text-align: left; color: var(--orca-muted-foreground) }
+.diff tr.fold button:hover { background: var(--selected); color: var(--orca-foreground) }
+.diff .body > p { padding: 0 10px }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 6px 14px; pointer-events: none;
+  background: var(--orca-popover); color: var(--orca-popover-foreground); border: 1px solid var(--line);
+  border-radius: 14px; box-shadow: 0 2px 12px rgba(0,0,0,.45) }
 .diff table { border-collapse: collapse; min-width: 100% }
 .diff:focus { outline: none }
 /* Orca's theme has no syntax colours, so these follow its light or dark class. */

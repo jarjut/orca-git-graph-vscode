@@ -3,8 +3,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import type { OrcaWorkerApi } from 'orca/worker'
 import { plan, readRemotes, runSteps, terminalCommand, type Outcome } from './actions.ts'
 import type { CommandConfig, Step } from './commands.ts'
+import { writeDiffTab } from './difftab.ts'
 import { assertRepoPath, fit, readDetail, readDiff, readFileAt } from './detail.ts'
-import { runGit, type GitOptions } from './git.ts'
+import { assertHash, runGit, type GitOptions } from './git.ts'
 import { fingerprint, readCommitInfo, readInitialBranches, readLog, readReach, readSignature, readRefs, readStashes, readState, readTag, readUnrelated } from './history.ts'
 import { createArchives } from './archive.ts'
 import { createJobs } from './jobs.ts'
@@ -15,7 +16,7 @@ import { BUILTIN, mergeConfig, type RepoConfig } from '../shared/config.ts'
 import { parsePairs } from '../editor/text.ts'
 import { createReviews } from './reviews.ts'
 import { inside, listRepos, matchRepo, nestedRepo, nestedRepos, ordered, sameProject, type Context } from './repos.ts'
-import { packRef, type Action, type Repo, type Settings } from '../shared/protocol.ts'
+import { packRef, UNCOMMITTED, type Action, type Repo, type Settings } from '../shared/protocol.ts'
 
 const MARKER = 'graph.git-graph-vscode'
 /** The manifest's version; Orca gives a worker no way to read its own. */
@@ -130,6 +131,19 @@ export default function activate(orca: OrcaWorkerApi): void {
   /** Per repository: the steps a failed action did not finish. */
   const unfinished = new Map<string, Step[]>()
 
+  /** Keeps the plugin's own files out of `git status`, without touching a tracked .gitignore. */
+  const exclude = async (workspace: string, pattern: string) => {
+    const { gitPath } = await settings()
+    const relative = (await runGit(workspace, ['rev-parse', '--git-path', 'info/exclude'], { gitPath })).trim()
+    const file = resolve(workspace, relative)
+    const linked = (await lstat(file).catch(() => null))?.isSymbolicLink()
+    const current = linked ? '' : await readFile(file, 'utf8').catch(() => '')
+    if (!linked && !current.split('\n').includes(pattern)) {
+      await mkdir(dirname(file), { recursive: true })
+      await appendFile(file, `${current && !current.endsWith('\n') ? '\n' : ''}${pattern}\n`)
+    }
+  }
+
   /** `before` runs once the repository is known, ahead of the tab loading. */
   const openTab = async (before?: (repo: string) => Promise<unknown>): Promise<{ opened: boolean }> => {
     const list = await repos()
@@ -143,15 +157,7 @@ export default function activate(orca: OrcaWorkerApi): void {
     if (info && !ours) throw new Error(`${MARKER} exists and was not written by orca-git-graph-vscode; not touching it`)
     await writeFile(file, content, { flag: info ? 'w' : 'wx' })
 
-    const { gitPath } = await settings()
-    const relative = (await runGit(repo.path, ['rev-parse', '--git-path', 'info/exclude'], { gitPath })).trim()
-    const exclude = resolve(repo.path, relative)
-    const linked = (await lstat(exclude).catch(() => null))?.isSymbolicLink()
-    const current = linked ? '' : await readFile(exclude, 'utf8').catch(() => '')
-    if (!linked && !current.split('\n').includes(`/${MARKER}`)) {
-      await mkdir(dirname(exclude), { recursive: true })
-      await appendFile(exclude, `${current && !current.endsWith('\n') ? '\n' : ''}/${MARKER}\n`)
-    }
+    await exclude(repo.path, `/${MARKER}`)
     await before?.(repo.path)
     await orca.host.call('editor.open', { workspaceId: repo.id, path: MARKER })
     return { opened: true }
@@ -293,6 +299,32 @@ export default function activate(orca: OrcaWorkerApi): void {
     const workspace = await workspaceOf(repo)
     if (!workspace) throw new Error(`${repo} is not inside a workspace, so Orca cannot open its files.`)
     await orca.host.call('editor.open', { workspaceId: workspace.id, path: relative(workspace.path, join(repo, path)) })
+    return { opened: true as const }
+  })
+
+  handle('diff.open', async ({ target, reviewKey }) => {
+    const { repo, kind, hash, base, path, oldPath, openable } = target
+    await open(repo)
+    // Rebuilt field by field: the same change must always give the same file, so its tab is reused.
+    const wanted = {
+      repo,
+      kind: kind === 'file' ? 'file' as const : 'diff' as const,
+      hash: hash === UNCOMMITTED ? hash : assertHash(hash),
+      ...(base === undefined ? {} : { base: assertHash(base) }),
+      path: assertRepoPath(path),
+      ...(oldPath === undefined ? {} : { oldPath: assertRepoPath(oldPath) }),
+      openable: openable === true
+    }
+    // The tab belongs beside the graph, in the workspace in front, whichever repository it shows.
+    const list = await repos()
+    const front = matchRepo(await focused(), list)
+    const workspace = list.find((item) => item.path === front) ?? (await workspaceOf(repo))
+    if (!workspace) throw new Error('Cannot tell which workspace to open the diff in.')
+    const file = await writeDiffTab(workspace.path, wanted)
+    // A folder workspace has nothing to exclude it from.
+    await exclude(workspace.path, '/.git-graph-vscode/').catch(() => {})
+    await orca.host.call('editor.open', { workspaceId: workspace.id, path: file })
+    if (reviewKey !== undefined) await reviews.seen(reviewKey, wanted.path)
     return { opened: true as const }
   })
 

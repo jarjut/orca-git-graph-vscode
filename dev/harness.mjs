@@ -1,5 +1,6 @@
 // Runs the real editor and worker in an ordinary browser, with a stand-in for Orca.
 // Usage: node dev/harness.mjs <repository> [port]. Orca never loads this file.
+// A change opens in Orca as a tab; here, visit /?doc=<the path editor.open is logged with>.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { stripTypeScriptTypes } from 'node:module'
@@ -41,7 +42,7 @@ activate({
   settings: { set: async (key, value) => (results['settings.get'].settings[key] = value) }
 })
 
-const page = (theme) => {
+const page = (theme, text) => {
   const [bg, fg, card, muted, border, accent] =
     theme === 'light'
       ? ['#ffffff', '#171717', '#fafafa', '#6b6b6b', '#e2e2e2', '#efefef']
@@ -55,12 +56,13 @@ const page = (theme) => {
   const css = Object.entries(vars).map(([name, value]) => `--orca-${name}:${value}`).join(';')
   return `<!doctype html><html class="${theme === 'light' ? 'light' : 'dark'}"><meta charset="utf-8"><title>orca-git-graph-vscode harness</title><style>:root{${css}}</style>
 <body><script>
-let view = JSON.parse(sessionStorage.view || 'null')
+const slot = 'view:' + location.search
+let view = JSON.parse(sessionStorage[slot] || 'null')
 window.orca = {
   document: {
-    get: async () => ({ version: 1, readOnly: false, content: { kind: 'text', text: '' } }),
+    get: async () => ({ version: 1, readOnly: false, content: { kind: 'text', text: ${JSON.stringify(text).replaceAll('<', '\\u003c')} } }),
     getViewState: () => view,
-    setViewState: (next) => (sessionStorage.view = JSON.stringify((view = next)))
+    setViewState: (next) => (sessionStorage[slot] = JSON.stringify((view = next)))
   },
   host: { call: async (method, params) => {
     if (method === 'workspace.readContext') return ${JSON.stringify(context)}
@@ -102,7 +104,12 @@ createServer(async (request, response) => {
         return send(200, 'application/json', JSON.stringify({ error: error.message }))
       }
     }
-    if (url.pathname === '/') return send(200, 'text/html', page(url.searchParams.get('theme')))
+    if (url.pathname === '/') {
+      const doc = url.searchParams.get('doc')
+      const file = doc ? resolve(repo, doc) : null
+      if (file && !file.startsWith(resolve(repo, '.git-graph-vscode') + sep)) return send(404, 'text/plain', 'not found')
+      return send(200, 'text/html', page(url.searchParams.get('theme'), file ? await readFile(file, 'utf8') : ''))
+    }
     const file = resolve(root, `.${url.pathname}`)
     if (!file.startsWith(resolve(root, 'src') + sep)) return send(404, 'text/plain', 'not found')
     return send(200, 'text/javascript', stripTypeScriptTypes(await readFile(file, 'utf8')))

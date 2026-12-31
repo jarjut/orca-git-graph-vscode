@@ -25,7 +25,7 @@ The plugin runs a Node worker with your user account's access, because it has to
 | Capability | Used for |
 | --- | --- |
 | `workspace:read` | Finding the repositories of the current project |
-| `workspace:write` | Opening files and views in Orca |
+| `workspace:write` | Opening files, diff tabs and views in Orca |
 | `terminal:send` | Interactive rebase, and retrying commands that need authentication |
 | `storage:own` | Column widths, filters, code reviews and other per-repository state |
 | `settings:own` | Plugin settings |
@@ -50,8 +50,13 @@ Opening it from the palette, status bar or panel writes a `graph.git-graph-vscod
 **Commit details and diffs**
 
 - File tree or file list, inline and side-by-side diffs with syntax highlighting
+- Each changed file opens in its own tab, so the graph stays as you left it. Opening the same change again brings its tab forward
+- A diff opens at its first change. **Collapse unchanged** hides the other lines, keeping 3 around each change; click a hidden run to show it
+- Split or inline layout; both choices are remembered
 - Compare two commits with Ctrl/Cmd-click
 - Code review mode that tracks which files you have read
+
+Copy actions in the menus and the file list write straight to the clipboard.
 
 **Git actions** (right-click)
 
@@ -83,6 +88,10 @@ Actions run in the background, so switching tabs does not stop them.
 
 The letter shortcuts can be changed in the settings. Orca may capture some combinations first.
 
+## Diff tabs
+
+Orca can only open a file in a tab, so each diff tab is backed by a small `.ggdiff` file under `.git-graph-vscode/diffs/` at the workspace root. The plugin adds that folder to `.git/info/exclude` and keeps the 200 most recently opened. The files are safe to delete; a tab whose file is gone has to be opened again from the graph.
+
 ## Settings
 
 Open the gear icon, then **All Settings**. Per-repository overrides live under the gear icon in **Repository Settings**.
@@ -92,6 +101,7 @@ A repository can share its configuration by committing `git-graph-vscode.config.
 ## Limitations
 
 - No avatars, and no editing of files inside the diff view.
+- A plugin cannot close a tab, name it freely or open a preview tab. Diff tabs are closed with Orca's own controls, and their titles end in `.ggdiff`.
 - The repository list only covers the current project.
 - Uncommitted changes inside a submodule are not shown in the parent repository. Open the submodule from the dropdown.
 - Searching subfolders for repositories works in Git workspaces only.

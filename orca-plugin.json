@@ -18,7 +18,7 @@
   ],
   "contributes": {
     "customEditors": [
-      { "id": "graph", "title": "Git Graph", "icon": "assets/git-icon.png", "extensions": [".git-graph-vscode"], "entry": "src/editor/main.ts", "frame": "isolated" }
+      { "id": "graph", "title": "Git Graph", "icon": "assets/git-icon.png", "extensions": [".git-graph-vscode", ".ggdiff"], "entry": "src/editor/main.ts", "frame": "isolated" }
     ],
     "newFiles": [{ "id": "graph", "title": "Git Graph", "extension": ".git-graph-vscode", "icon": "assets/git-icon.png" }],
     "panels": [{ "id": "launcher", "title": "Git Graph", "icon": { "mode": "fill", "viewBox": "0 0 78 78", "path": "M 42.54 76.48 C 40.58 78.43 37.42 78.43 35.46 76.48 L 1.52 42.54 C -0.43 40.58 -0.43 37.42 1.52 35.46 L 24.86 12.13 L 33.73 21 C 32.94 23.13 33.4 25.62 35.11 27.33 C 35.63 27.85 36.22 28.26 36.85 28.55 L 36.85 50.16 C 36.22 50.45 35.63 50.85 35.11 51.37 C 32.77 53.72 32.77 57.52 35.11 59.86 C 37.45 62.2 41.25 62.2 43.6 59.86 C 45.94 57.52 45.94 53.72 43.6 51.37 C 43.08 50.85 42.48 50.45 41.85 50.16 L 41.85 29.13 L 49.99 37.26 C 49.2 39.39 49.66 41.88 51.37 43.6 C 53.72 45.94 57.52 45.94 59.86 43.6 C 62.2 41.25 62.2 37.45 59.86 35.11 C 58.15 33.4 55.66 32.94 53.53 33.73 L 44.98 25.18 C 45.77 23.05 45.31 20.56 43.6 18.85 C 41.88 17.14 39.39 16.67 37.26 17.46 L 28.39 8.59 L 35.46 1.52 C 37.42 -0.43 40.58 -0.43 42.54 1.52 L 76.48 35.46 C 78.43 37.42 78.43 40.58 76.48 42.54 Z" }, "entry": "src/panel.tsx", "ui": "components" }],

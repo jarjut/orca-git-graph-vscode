@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { changeStarts, languageFor, tokenize } from '../src/editor/highlight.ts'
+import { languageFor, tokenize } from '../src/editor/highlight.ts'
 
 const text = (lines: { text: string }[][] | null) => lines!.map((line) => line.map((t) => t.text).join(''))
 
@@ -26,12 +26,6 @@ test('large or odd input is left uncoloured rather than making the tab wait', ()
   assert.equal(tokenize([`const k = '${'A'.repeat(101)}'`], 'javascript'), null)
   assert.equal(tokenize(['a'], 'nothing'), null)
   assert.deepEqual(tokenize([], 'javascript'), [[]])
-})
-
-test('change blocks are found where removed or added lines begin', () => {
-  assert.deepEqual(changeStarts([' a', '-b', '+c', ' d', '+e', '+f', ' g', '-h']), [1, 4, 7])
-  assert.deepEqual(changeStarts(['+a', ' b']), [0])
-  assert.deepEqual(changeStarts([' a']), [])
 })
 
 test('every name the table can give has a grammar', () => {

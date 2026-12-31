@@ -298,6 +298,7 @@ test('every request the worker answers gives Orca JSON, after success and after 
   await call('tag.detail', { repo, name: 'v1' })
   await call('file.show', { repo, hash: tip, path: 'a', offset: 0 })
   await call('file.open', { repo, path: 'a' })
+  await call('diff.open', { target: { repo, kind: 'diff', hash: tip, path: 'a', openable: true } })
   await call('scm.open')
   const review = await call('review.start', { repo, hash: tip })
   await call('review.seen', { repo, key: review.key, path: 'a' })

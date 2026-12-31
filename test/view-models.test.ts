@@ -3,7 +3,7 @@ import { columnTemplate } from '../src/editor/columns.ts'
 import type { CommitRow } from '../src/shared/protocol.ts'
 import { assert, test } from 'orca/testing'
 import { layout, links } from '../src/editor/layout.ts'
-import { pairLines } from '../src/editor/diffrows.ts'
+import { pairLines, segments } from '../src/editor/diffrows.ts'
 import { buildTree } from '../src/editor/filetree.ts'
 import { formatDate } from '../src/editor/format.ts'
 
@@ -124,4 +124,18 @@ test('column widths make a grid that can still shrink, with hidden columns left 
   assert.equal(columnTemplate(prefs, 64), 'minmax(40px, 64px) minmax(120px, 1fr) minmax(40px, 200px) minmax(40px, 80px)')
   assert.equal(columnTemplate({ widths: { graph: 90 }, hidden: [], order: null }, 64),
     'minmax(40px, 90px) minmax(120px, 1fr) minmax(40px, 128px) minmax(40px, 128px) minmax(40px, 80px)')
+})
+
+test('unchanged runs fold away, keeping context around each change', () => {
+  const changed = (marks: string) => [...marks].map((mark) => mark === 'x')
+  const show = (marks: string, context?: number) =>
+    segments(changed(marks), context).map((s) => `${s.hidden ? 'hide' : 'show'} ${s.from}-${s.to}`)
+  assert.deepEqual(show('........x........', 3), ['hide 0-5', 'show 5-12', 'hide 12-17'])
+  // Context of neighbouring changes meets, or leaves a single line that is not worth folding.
+  assert.deepEqual(show('x......x', 3), ['show 0-8'])
+  assert.deepEqual(show('x.......x', 3), ['show 0-9'])
+  assert.deepEqual(show('x........x', 3), ['show 0-4', 'hide 4-6', 'show 6-10'])
+  assert.deepEqual(show('xxx', 3), ['show 0-3'])
+  assert.deepEqual(show('.....', 3), ['show 0-5'])
+  assert.deepEqual(show(''), [])
 })

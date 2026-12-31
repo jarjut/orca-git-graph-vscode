@@ -58,6 +58,18 @@ export type Detail = {
   base?: string
 }
 export type DiffChunk = { lines: string[]; next: number | null; binary: boolean }
+/** What a diff tab shows; the worker writes it into the file the tab opens. */
+export type DiffTarget = {
+  repo: string
+  /** `file` shows one revision; `diff` shows what changed. */
+  kind: 'diff' | 'file'
+  hash: string
+  base?: string
+  path: string
+  oldPath?: string
+  /** Offer Open File: the path is in the working tree as far as the change says. */
+  openable: boolean
+}
 export type CheckoutTarget =
   | { type: 'branch'; name: string }
   | { type: 'commit'; hash: string }
@@ -156,6 +168,8 @@ export const DEFAULTS = {
   autoRefresh: true,
   autoCenter: true,
   detailsLocation: 'Inline',
+  diffView: 'Split',
+  diffCollapseUnchanged: false,
   labelAlignment: 'Normal',
   combineLabels: true,
   showRemoteHeads: true,
@@ -258,6 +272,8 @@ export type Requests = {
   /** Without an action, what is left of the last one that failed. */
   'action.terminal': { input: { repo: string; action?: Action }; output: { opened: true } }
   'file.show': { input: { repo: string; hash: string; path: string; offset: number }; output: DiffChunk }
+  /** Opens, or focuses, the tab of one change. `reviewKey` marks its file as seen there. */
+  'diff.open': { input: { target: DiffTarget; reviewKey?: string }; output: { opened: true } }
   'file.open': { input: { repo: string; path: string }; output: { opened: true } }
   'scm.open': { input: Record<string, never>; output: { ran: true } }
   'review.list': { input: { repo: string }; output: Review[] }

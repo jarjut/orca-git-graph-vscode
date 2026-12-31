@@ -2,7 +2,7 @@ import { DEFAULTS, type Settings } from './protocol.ts'
 
 /** Kept in the plugin's storage: the manifest takes at most 64 settings, and only simple ones. */
 export const EXTRA = [
-  'autoRefresh', 'autoCenter', 'detailsLocation', 'labelAlignment', 'combineLabels', 'showRemoteHeads', 'showTagOnlyCommits',
+  'autoRefresh', 'autoCenter', 'detailsLocation', 'diffView', 'diffCollapseUnchanged', 'labelAlignment', 'combineLabels', 'showRemoteHeads', 'showTagOnlyCommits',
   'scrollToHeadOnLoad', 'showCheckedOutBranchOnLoad', 'branchesOnLoad', 'graphColours', 'fileEncoding',
   'showSignatureStatus', 'repoSearchDepth', 'repoOrder', 'showStatusBarItem', 'hiddenMenuItems'
 ] as const
@@ -70,6 +70,8 @@ export const SCHEMA: Entry[] = [
   bool('showCommitColumn', 'Appearance', 'Show Commit column'),
   bool('autoCenter', 'Appearance', 'Center the commit details when opened'),
   choice('detailsLocation', 'Appearance', 'Commit details location', ['Inline', 'Docked to Bottom']),
+  choice('diffView', 'Appearance', 'Diff layout', ['Split', 'Inline']),
+  bool('diffCollapseUnchanged', 'Appearance', 'Collapse unchanged lines in diffs'),
   choice('fileViewType', 'Appearance', 'File view', ['File Tree', 'File List']),
   bool('compactFolders', 'Appearance', 'Compact folders'),
   bool('enhancedAccessibility', 'Appearance', 'Show file status letters'),

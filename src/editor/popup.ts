@@ -124,6 +124,14 @@ export function form(options: Form, spaces = 'None'): Promise<Values | null> {
   })
 }
 
+/** A brief confirmation that takes no focus and no click. */
+export function toast(text: string): void {
+  document.querySelector('.toast')?.remove()
+  const node = h('div', { class: 'toast', role: 'status' }, text)
+  document.body.append(node)
+  setTimeout(() => node.remove(), 1600)
+}
+
 /** Text to read, or to select and copy by hand. */
 export function show(title: string, text: string): void {
   const body = h('textarea', { value: text, readOnly: true, rows: Math.min(14, text.split('\n').length + 1), cols: 70 })

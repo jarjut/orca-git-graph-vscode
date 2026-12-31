@@ -12,13 +12,13 @@ import { parsePairs } from './text.ts'
 import { forgetReach, hideTooltip } from './tooltip.ts'
 import { formatDate } from './format.ts'
 import { badge, detailView } from './detail.ts'
-import { showDiff } from './diffview.ts'
+import { writeClipboard } from './clipboard.ts'
 import { commitMenu, refMenu, stashMenu, uncommittedMenu, type Item, type Ui } from './menus.ts'
 import { icon } from './icons.ts'
-import { arrows, closeTop, details, form, layered, menu, overlay, progress, show as showText } from './popup.ts'
+import { arrows, closeTop, details, form, layered, menu, overlay, progress, show as showText, toast } from './popup.ts'
 import { remember, repoLabel, state } from './state.ts'
 import { DETAIL, graph, ROW, rowElement, spanLines, type Actions, type Graph } from './table.ts'
-import { unpackRef, UNCOMMITTED, type Action, type ArchiveRef, type Signature, type Detail, type FileChange, type RefInfo, type Review, type ViewData } from '../shared/protocol.ts'
+import { unpackRef, UNCOMMITTED, type Action, type ArchiveRef, type DiffTarget, type Signature, type Detail, type FileChange, type RefInfo, type Review, type ViewData } from '../shared/protocol.ts'
 
 const toolbar = h('div', { class: 'toolbar' })
 const banner = h('div', { class: 'banner', hidden: true, title: 'Click to dismiss', onclick: () => (banner.hidden = true) })
@@ -35,8 +35,6 @@ let view: Graph = { data: [], lanes: [], links: [], width: 64 }
 let detail: Detail | null = null
 /** The signature of the commit on show, once checked. */
 let signature: { hash: string; value: Signature } | null = null
-/** Folders closed in the panel, kept while it shows the same thing. */
-const collapsed = new Set<string>()
 /** Which commit, or pair, `detail` and `panel` belong to. */
 let shownKey = ''
 let panel: HTMLElement | null = null
@@ -440,6 +438,8 @@ function onKey(event: KeyboardEvent): void {
 
 function collapse(): void {
   state.expanded = state.compare = null
+  // Closed by hand: opening it again starts with every folder open.
+  state.foldersFor = ''
   detail = null
   panel?.remove()
   panel = null
@@ -469,7 +469,8 @@ async function loadReviews(): Promise<void> {
 
 function drawPanel(): void {
   if (!detail) return
-  const scrolled = panel ? [...panel.children].map((child) => child.scrollTop) : []
+  // A panel still loading has nothing to keep: what the tab remembered applies.
+  const scrolled = panel && !panel.classList.contains('loading') ? [...panel.children].map((child) => child.scrollTop) : [0, state.filesScroll]
   panel?.remove()
   const of = { hash: detail.hash, base: detail.base }
   panel = detailView(detail, {
@@ -481,10 +482,16 @@ function drawPanel(): void {
       headerActions.save()
     },
     signature: () => (signature?.hash === detail!.hash ? signature.value : undefined),
-    collapsed
+    collapsed: state.folders,
+    folded: remember
   })
   drawRows()
   scrolled.forEach((top, i) => panel?.children[i] && (panel.children[i].scrollTop = top))
+  const list = panel.querySelector('.files')
+  list?.addEventListener('scroll', () => {
+    state.filesScroll = Math.round(list.scrollTop)
+    remember()
+  })
 }
 
 async function toggleReview(): Promise<void> {
@@ -497,13 +504,26 @@ async function toggleReview(): Promise<void> {
   drawPanel()
 }
 
-/** A diff or an open counts as having looked at the file. */
+/** A diff or an open counts as having looked at the file. The review it was still unread in. */
+function unread(path: string): Review | undefined {
+  const review = detail ? reviewOf(detail) : undefined
+  return review?.left.includes(path) ? review : undefined
+}
+
+const without = (review: Review, path: string) => (review.left = review.left.filter((file) => file !== path))
+
 async function seen(path: string): Promise<void> {
-  if (!detail) return
-  const review = reviewOf(detail)
-  if (!review?.left.includes(path)) return
-  review.left = review.left.filter((file) => file !== path)
+  const review = unread(path)
+  if (!review) return
+  without(review, path)
   await orca.plugin.request('review.seen', { repo: state.repo!, key: review.key, path })
+}
+
+/** One request, so the review is marked even if Orca unloads this tab as the new one comes forward. */
+async function openDiffTab(target: Omit<DiffTarget, 'repo'>): Promise<void> {
+  const review = unread(target.path)
+  await orca.plugin.request('diff.open', { target: { repo: state.repo!, ...target }, ...(review ? { reviewKey: review.key } : {}) })
+  if (review) without(review, target.path)
 }
 
 /** Verification runs GPG, so it comes after the details are already showing. */
@@ -521,7 +541,12 @@ async function show(center = true, quiet = false): Promise<void> {
   const key = `${of.base ?? ''} ${of.hash}`
   // The old panel belongs to another commit until this one arrives.
   if (shownKey !== key || !panel) {
-    collapsed.clear()
+    // Kept when this is the same thing as before the tab was switched away from.
+    if (state.foldersFor !== key) {
+      state.folders.clear()
+      state.filesScroll = 0
+      state.foldersFor = key
+    }
     panel?.remove()
     panel = h('div', { class: 'detail loading' }, spinner('Loading Commit Details ...'))
     shownKey = ''
@@ -677,11 +702,8 @@ async function run(action: Action): Promise<void> {
 }
 
 async function copy(text: string): Promise<void> {
-  try {
-    await navigator.clipboard.writeText(text)
-  } catch {
-    showText('Copy it from here', text)
-  }
+  if (await writeClipboard(text)) toast('Copied to clipboard')
+  else showText('Copy it from here', text)
 }
 
 /** Reads the repository list again, after it or a setting that shapes it changed. */
@@ -814,22 +836,17 @@ const ui: Ui = {
   form: (options) => form(options, state.settings.refSpaceSubstitution),
   run,
   copy,
-  diff: async (file: FileChange, working?: string) => {
+  diff: (file: FileChange, working?: string) => {
     const of = detail!
-    const title = file.oldPath && !working ? `${file.oldPath} → ${file.path}` : file.path
-    const request = working
-      ? { kind: 'diff' as const, hash: UNCOMMITTED, base: working, path: file.path }
+    const openable = file.status !== 'D'
+    return openDiffTab(working
+      ? { kind: 'diff', hash: UNCOMMITTED, base: working, path: file.path, openable }
       : {
-        kind: 'diff' as const, hash: file.at ?? of.hash, path: file.path,
+        kind: 'diff', hash: file.at ?? of.hash, path: file.path, openable,
         ...(of.base && !file.at ? { base: of.base } : {}), ...(file.oldPath ? { oldPath: file.oldPath } : {})
-      }
-    await showDiff(request, title, file.status === 'D' ? undefined : () => void ui.open(file.path).catch(fail))
-    await seen(file.path)
+      })
   },
-  view: async (file, hash) => {
-    await showDiff({ kind: 'file', hash, path: file.path }, `${file.path} @ ${hash.slice(0, 8)}`, () => void ui.open(file.path).catch(fail))
-    await seen(file.path)
-  },
+  view: (file, hash) => openDiffTab({ kind: 'file', hash, path: file.path, openable: true }),
   open: async (path) => {
     await orca.plugin.request('file.open', { repo: state.repo!, path })
     await seen(path)

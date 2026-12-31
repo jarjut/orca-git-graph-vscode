@@ -62,9 +62,3 @@ export function tokenize(lines: string[], language: string): Token[][] | null {
   // The whole file at once: a comment or string may run over many lines.
   return parse(hljs.highlight(lines.join('\n'), { language, ignoreIllegals: true }).value)
 }
-
-/** Where each run of changed lines begins, as positions among the diff's lines. */
-export function changeStarts(lines: string[]): number[] {
-  const changed = (line: string | undefined) => line !== undefined && line[0] !== ' '
-  return lines.flatMap((line, i) => (changed(line) && !changed(lines[i - 1]) ? [i] : []))
-}

@@ -20,6 +20,8 @@ export type Panel = {
   view: (chosen: 'File Tree' | 'File List') => void
   /** Folders the person has closed; outlives a redraw. */
   collapsed: Set<string>
+  /** A folder was opened or closed. */
+  folded: () => void
   /** Undefined until it has been checked, or when signature status is off. */
   signature: () => Signature | undefined
 }
@@ -90,7 +92,7 @@ export function detailView(detail: Detail, panel: Panel): HTMLElement {
       const folder = h('div', {
         class: 'folder',
         style: indent(depth),
-        onclick: () => (shut ? collapsed.delete(node.path) : collapsed.add(node.path), draw())
+        onclick: () => (shut ? collapsed.delete(node.path) : collapsed.add(node.path), panel.folded(), draw())
       }, glyph(shut ? 'folder' : 'openFolder'), node.name)
       return [folder, ...(shut ? [] : branch(node.children, depth + 1))]
     })

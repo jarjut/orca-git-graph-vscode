@@ -51,7 +51,7 @@ Opening it from the palette, status bar or panel writes a `graph.git-graph-vscod
 
 - File tree or file list, inline and side-by-side diffs with syntax highlighting
 - Each changed file opens in its own tab, so the graph stays as you left it. Opening the same change again brings its tab forward
-- A diff opens at its first change. **Collapse unchanged** hides the other lines, keeping 3 around each change; click a hidden run to show it
+- A diff opens at its first change. Unchanged lines start collapsed, keeping 3 around each change; click a hidden run to show it, or turn **Collapse unchanged** off to see the whole file
 - Split or inline layout; both choices are remembered
 - Compare two commits with Ctrl/Cmd-click
 - Code review mode that tracks which files you have read

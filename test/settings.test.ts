@@ -33,6 +33,16 @@ test('a junk value leaves the default in place', () => {
   assert.equal('nonsense' in cleaned, false)
 })
 
+test('diffs open collapsed, and turning that off is remembered', async () => {
+  const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false } } })
+  const worker = await mountWorker(main, { host })
+  const all = async () => (await worker.request('settings.all', {} as any)) as any
+  assert.equal((await all()).diffCollapseUnchanged, true)
+  await worker.request('settings.put', { key: 'diffCollapseUnchanged', value: false } as any)
+  assert.equal((await all()).diffCollapseUnchanged, false)
+  await worker.deactivate()
+})
+
 test('the screen writes manifest settings to Orca and the rest to storage', async () => {
   const host = mockHost({ results: { 'workspace.list': { workspaces: [], truncated: false } } })
   const worker = await mountWorker(main, { host })

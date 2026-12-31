@@ -32,7 +32,7 @@ export async function mountDiff(wanted: DiffTarget): Promise<void> {
         repo, hash, path, offset,
         ...(base ? { base } : {}), ...(oldPath ? { oldPath } : {})
       })
-  let settings: Pick<Settings, 'diffView' | 'diffCollapseUnchanged'> = { diffView: 'Split', diffCollapseUnchanged: false }
+  let settings: Pick<Settings, 'diffView' | 'diffCollapseUnchanged'> = { diffView: 'Split', diffCollapseUnchanged: true }
   let chunk: Awaited<ReturnType<typeof read>> = { lines: [], next: null, binary: false }
   const lines: string[] = []
   const banner = h('div', { class: 'banner', hidden: true })

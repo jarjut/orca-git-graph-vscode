@@ -169,7 +169,7 @@ export const DEFAULTS = {
   autoCenter: true,
   detailsLocation: 'Inline',
   diffView: 'Split',
-  diffCollapseUnchanged: false,
+  diffCollapseUnchanged: true,
   labelAlignment: 'Normal',
   combineLabels: true,
   showRemoteHeads: true,
